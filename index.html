@@ -267,10 +267,13 @@
 
         // Hàm Bắt đầu / Tạm dừng đồng hồ & kích hoạt phát video
         function toggleTimer() {
-            // Đảm bảo video nền luôn chạy nếu đã tải file MP4
-            if (bgVideo.src && bgVideo.paused) {
+            // Đảm bảo video nền luôn chạy nếu đã có nguồn video
+            if (bgVideo.currentSrc || bgVideo.src) {
                 bgVideo.muted = true;
-                bgVideo.play().catch(() => {});
+                bgVideo.playsInline = true;
+                if (bgVideo.paused) {
+                    bgVideo.play().catch(() => {});
+                }
             }
 
             if (isRunning) {
@@ -320,17 +323,29 @@
             const file = event.target.files[0];
             if (file) {
                 const fileURL = URL.createObjectURL(file);
-                bgVideo.src = fileURL;
-                bgVideo.loop = true; // Bắt buộc lặp lại
-                bgVideo.muted = true; // Bắt buộc tắt tiếng để trình duyệt cho phép tự chạy
+                bgVideo.pause();
+                bgVideo.removeAttribute('src');
+                if (videoSource) {
+                    videoSource.src = fileURL;
+                    videoSource.type = file.type || 'video/mp4';
+                } else {
+                    bgVideo.src = fileURL;
+                }
+                bgVideo.loop = true;
+                bgVideo.muted = true;
+                bgVideo.playsInline = true;
                 bgVideo.load();
-                bgVideo.play().then(() => {
-                    fallbackCanvas.style.display = 'none';
-                    showToast(`🎬 Đang phát lặp vô tận: ${file.name}`);
-                }).catch(() => {
-                    fallbackCanvas.style.display = 'none';
-                    showToast(`🎬 Đã chọn: ${file.name} (Nhấn Bắt đầu để chạy)`);
-                });
+                
+                const playPromise = bgVideo.play();
+                if (playPromise !== undefined) {
+                    playPromise.then(() => {
+                        fallbackCanvas.style.display = 'none';
+                        showToast(`🎬 Đang phát: ${file.name}`);
+                    }).catch(() => {
+                        fallbackCanvas.style.display = 'none';
+                        showToast(`🎬 Chạm màn hình hoặc nhấn Bắt đầu để phát video`);
+                    });
+                }
             }
         });
 
@@ -349,21 +364,24 @@
 
         bgVideo.addEventListener('loadeddata', () => {
             fallbackCanvas.style.display = 'none';
+            bgVideo.muted = true;
             bgVideo.play().catch(() => {});
         });
 
-        // Đảm bảo vòng lặp vô tận (dự phòng kép khi trình duyệt bỏ qua thuộc tính loop)
+        // Tự động kích hoạt lại video ngay khi người dùng chạm màn hình (vượt chặn Autoplay của di động)
+        function ensureVideoPlaying() {
+            if ((bgVideo.currentSrc || bgVideo.src) && bgVideo.paused && fallbackCanvas.style.display === 'none') {
+                bgVideo.muted = true;
+                bgVideo.play().catch(() => {});
+            }
+        }
+        document.addEventListener('click', ensureVideoPlaying);
+        document.addEventListener('touchstart', ensureVideoPlaying, { passive: true });
+
+        // Đảm bảo vòng lặp vô tận mượt mà (không dùng timeupdate gây kẹt khung hình)
         bgVideo.addEventListener('ended', () => {
             bgVideo.currentTime = 0;
             bgVideo.play().catch(() => {});
-        });
-
-        // Dự phòng kép: kiểm tra liên tục sát thời điểm kết thúc để tua về 0 không bị khựng đen màn hình
-        bgVideo.addEventListener('timeupdate', () => {
-            if (bgVideo.duration && bgVideo.duration > 0.4 && (bgVideo.duration - bgVideo.currentTime) <= 0.15) {
-                bgVideo.currentTime = 0;
-                if (bgVideo.paused) bgVideo.play().catch(() => {});
-            }
         });
 
         // --- TOÀN MÀN HÌNH (HỖ TRỢ ĐA TRÌNH DUYỆT, ĐIỆN THOẠI & CHẾ ĐỘ DỰ PHÒNG) ---
