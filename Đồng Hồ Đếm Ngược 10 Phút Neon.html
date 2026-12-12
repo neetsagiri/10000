@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đồng Hồ Đếm Ngược 10 Phút - Neon Hồng Trắng</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ hiện đại -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Tải Tone.js để tạo âm thanh chuông báo khi hết giờ (không dùng link ngoài) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        /* Cấu hình font chữ */
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            background-color: #09030c;
+        }
+
+        .font-neon {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Hiệu ứng chữ Neon Hồng - Trắng */
+        .neon-text {
+            color: #ffffff;
+            text-shadow:
+                0 0 7px #fff,
+                0 0 15px #fff,
+                0 0 25px #ff2a85,
+                0 0 45px #ff2a85,
+                0 0 75px #ff006a,
+                0 0 100px #ff006a;
+            animation: neonPulse 2.5s infinite alternate;
+        }
+
+        /* Hiệu ứng viền khung Neon */
+        .neon-box {
+            box-shadow: 
+                0 0 25px rgba(255, 42, 133, 0.45),
+                inset 0 0 30px rgba(255, 42, 133, 0.25);
+            border: 2px solid rgba(255, 182, 212, 0.4);
+        }
+
+        /* Hiệu ứng vòng tròn tiến trình SVG */
+        .progress-ring-circle {
+            transition: stroke-dashoffset 0.5s linear;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+            filter: drop-shadow(0 0 8px #ff2a85) drop-shadow(0 0 16px #ffffff);
+        }
+
+        /* Hiệu ứng nút bấm Neon */
+        .neon-btn {
+            transition: all 0.2s ease;
+            box-shadow: 0 0 10px rgba(255, 42, 133, 0.5);
+        }
+        .neon-btn:hover {
+            box-shadow: 0 0 20px rgba(255, 42, 133, 0.9), 0 0 30px #fff;
+            transform: translateY(-2px);
+        }
+
+        @keyframes neonPulse {
+            0% {
+                text-shadow:
+                    0 0 7px #fff,
+                    0 0 15px #fff,
+                    0 0 25px #ff2a85,
+                    0 0 45px #ff2a85,
+                    0 0 70px #ff006a;
+            }
+            100% {
+                text-shadow:
+                    0 0 10px #fff,
+                    0 0 22px #fff,
+                    0 0 35px #ff4d9a,
+                    0 0 65px #ff2a85,
+                    0 0 110px #ff006a;
+            }
+        }
+
+        /* Hiệu ứng nhấp nháy khi sắp hết giờ (dưới 10 giây) */
+        .urgent-blink {
+            animation: urgentPulse 0.5s infinite alternate !important;
+        }
+
+        @keyframes urgentPulse {
+            from {
+                color: #ffffff;
+                text-shadow: 0 0 10px #fff, 0 0 30px #ff003c, 0 0 60px #ff003c;
+            }
+            to {
+                color: #ffd1e3;
+                text-shadow: 0 0 20px #fff, 0 0 50px #ff2a85, 0 0 90px #ff003c;
+            }
+        }
+
+        /* Ẩn thanh điều khiển mặc định của video */
+        video::-webkit-media-controls {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen flex items-center justify-center select-none">
+
+    <!-- 1. VIDEO BACKGROUND -->
+    <!-- Thuộc tính loop + xử lý sự kiện ended bên dưới đảm bảo video luôn lặp vô tận -->
+    <video id="bg-video" class="absolute inset-0 w-full h-full object-cover z-0" autoplay loop muted playsinline preload="auto">
+        <source id="video-source" src="background.mp4" type="video/mp4">
+    </video>
+
+    <!-- Nền dự phòng (Canvas hạt chuyển động) tự hiện nếu chưa có file background.mp4 -->
+    <canvas id="fallback-canvas" class="absolute inset-0 w-full h-full z-0"></canvas>
+
+    <!-- Lớp phủ tối nhẹ để làm nổi bật đồng hồ Neon trên mọi nền video -->
+    <div class="absolute inset-0 bg-black/35 z-10 pointer-events-none"></div>
+
+    <!-- 2. GIAO DIỆN ĐỒNG HỒ TRÒN CHÍNH -->
+    <main class="relative z-20 flex flex-col items-center justify-center w-full h-full px-4">
+        
+        <!-- Tiêu đề phụ (Có thể click để sửa trực tiếp) -->
+        <div id="subtitle-text" contenteditable="true" spellcheck="false" 
+             class="mb-2 sm:mb-4 px-4 py-1 text-pink-200 tracking-[0.2em] sm:tracking-[0.25em] uppercase text-[11px] sm:text-sm md:text-base font-semibold text-center rounded-full bg-pink-950/40 border border-pink-400/40 focus:outline-none focus:border-pink-300 transition cursor-text backdrop-blur-sm"
+             title="Nhấn để chỉnh sửa tiêu đề">
+            SỰ KIỆN SẮP BẮT ĐẦU
+        </div>
+
+        <!-- Khung đồng hồ tròn Neon (Co giãn theo chiều cao vh/vmin để không tràn khi xoay ngang) -->
+        <div class="neon-box relative w-[52vmin] h-[52vmin] min-w-[210px] min-h-[210px] max-w-[360px] max-h-[360px] rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center">
+            
+            <!-- Vòng tròn tiến trình SVG -->
+            <svg class="absolute inset-0 w-full h-full p-2.5 overflow-visible" viewBox="0 0 360 360">
+                <defs>
+                    <linearGradient id="neonGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#ffffff" />
+                        <stop offset="50%" stop-color="#ff85b8" />
+                        <stop offset="100%" stop-color="#ff006a" />
+                    </linearGradient>
+                </defs>
+                <!-- Vòng nền mờ -->
+                <circle cx="180" cy="180" r="165" fill="none" stroke="rgba(255, 255, 255, 0.12)" stroke-width="8" />
+                <!-- Vòng sáng đếm ngược -->
+                <circle id="progress-ring" class="progress-ring-circle" cx="180" cy="180" r="165" fill="none" 
+                        stroke="url(#neonGradient)" stroke-width="8" stroke-linecap="round"
+                        stroke-dasharray="1036.72" stroke-dashoffset="0" />
+            </svg>
+
+            <!-- Số đếm ngược ở tâm vòng tròn (Tỷ lệ chữ vừa gọn bên trong vòng tròn) -->
+            <div class="relative z-10 flex flex-col items-center justify-center text-center">
+                <div id="timer-display" class="font-neon neon-text text-[11vmin] sm:text-5xl md:text-6xl font-black tracking-wider leading-none">
+                    10:00
+                </div>
+                <span class="mt-1.5 sm:mt-2 text-[9px] sm:text-xs uppercase tracking-[0.25em] text-pink-200/80 font-medium">
+                    PHÚT : GIÂY
+                </span>
+            </div>
+        </div>
+
+        <!-- Hộp thông báo trạng thái (Thay thế cho alert) -->
+        <div id="status-toast" class="mt-2 sm:mt-3 h-5 text-pink-200 text-xs font-medium opacity-0 transition-opacity duration-300 text-center">
+            Đã tải video nền mới!
+        </div>
+
+    </main>
+
+    <!-- 3. BẢNG ĐIỀU KHIỂN NỔI (Luôn nằm gọn 1 hàng ngang duy nhất, không rớt dòng) -->
+    <div id="control-panel" class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2.5 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-2xl bg-black/80 border border-pink-500/40 backdrop-blur-lg shadow-[0_0_25px_rgba(255,42,133,0.3)] transition-all duration-500 whitespace-nowrap">
+        
+        <!-- Nút Bắt đầu / Tạm dừng -->
+        <button id="btn-toggle" class="neon-btn px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-pink-600 to-pink-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-1 cursor-pointer">
+            <span id="icon-play">▶</span>
+            <span id="text-toggle">Bắt đầu</span>
+        </button>
+
+        <!-- Nút Đặt lại 10:00 -->
+        <button id="btn-reset" class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 font-medium text-xs sm:text-sm transition cursor-pointer">
+            ↺ 10:00
+        </button>
+
+        <!-- Nút Chọn File Video MP4 từ máy tính/điện thoại -->
+        <label class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-pink-950/70 hover:bg-pink-900/80 text-pink-200 border border-pink-400/40 font-medium text-xs sm:text-sm transition cursor-pointer flex items-center gap-1">
+            <span>🎬 MP4</span>
+            <input type="file" id="video-upload" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden">
+        </label>
+
+        <!-- Nút Bật/Tắt Toàn màn hình -->
+        <button id="btn-fullscreen" class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm font-medium transition cursor-pointer flex items-center gap-1" title="Toàn màn hình">
+            <span id="icon-fullscreen">⛶</span>
+            <span id="text-fullscreen">Phóng to</span>
+        </button>
+
+        <!-- Nút Ẩn thanh điều khiển ngay lập tức -->
+        <button id="btn-hide-ui" class="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm transition cursor-pointer" title="Ẩn thanh điều khiển">
+            👁️‍🗨️
+        </button>
+    </div>
+
+    <script>
+        // --- CẤU HÌNH THỜI GIAN (10 PHÚT = 600 GIÂY) ---
+        const TOTAL_TIME = 600;
+        let remainingTime = TOTAL_TIME;
+        let timerInterval = null;
+        let isRunning = false;
+
+        // Lấy các phần tử DOM
+        const timerDisplay = document.getElementById('timer-display');
+        const progressRing = document.getElementById('progress-ring');
+        const btnToggle = document.getElementById('btn-toggle');
+        const iconPlay = document.getElementById('icon-play');
+        const textToggle = document.getElementById('text-toggle');
+        const btnReset = document.getElementById('btn-reset');
+        const videoUpload = document.getElementById('video-upload');
+        const bgVideo = document.getElementById('bg-video');
+        const fallbackCanvas = document.getElementById('fallback-canvas');
+        const statusToast = document.getElementById('status-toast');
+        const controlPanel = document.getElementById('control-panel');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+        const textFullscreen = document.getElementById('text-fullscreen');
+        const btnHideUi = document.getElementById('btn-hide-ui');
+
+        // Chu vi vòng tròn SVG (2 * PI * 165 ≈ 1036.72)
+        const RING_CIRCUMFERENCE = 2 * Math.PI * 165;
+
+        // Hiển thị thông báo ngắn (thay cho alert)
+        let toastTimeout;
+        function showToast(message) {
+            statusToast.textContent = message;
+            statusToast.style.opacity = '1';
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                statusToast.style.opacity = '0';
+            }, 3000);
+        }
+
+        // Phát âm thanh chuông báo khi hết 10 phút bằng Tone.js
+        function playAlarmSound() {
+            try {
+                if (typeof Tone !== 'undefined') {
+                    Tone.start();
+                    const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    const now = Tone.now();
+                    synth.triggerAttackRelease(["C5", "E5", "G5", "B5"], "8n", now);
+                    synth.triggerAttackRelease(["C6"], "2n", now + 0.3);
+                }
+            } catch (e) {}
+        }
+
+        // Cập nhật giao diện số và vòng tròn tiến trình
+        function updateDisplay() {
+            const minutes = Math.floor(remainingTime / 60);
+            const seconds = remainingTime % 60;
+            timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+            // Cập nhật vòng tròn tiến trình
+            const offset = RING_CIRCUMFERENCE * (1 - remainingTime / TOTAL_TIME);
+            progressRing.style.strokeDashoffset = offset;
+
+            // Nhấp nháy cảnh báo khi còn dưới 10 giây
+            if (remainingTime <= 10 && remainingTime > 0) {
+                timerDisplay.classList.add('urgent-blink');
+            } else {
+                timerDisplay.classList.remove('urgent-blink');
+            }
+        }
+
+        // Hàm Bắt đầu / Tạm dừng đồng hồ & kích hoạt phát video
+        function toggleTimer() {
+            // Đảm bảo video nền luôn chạy nếu đã tải file MP4
+            if (bgVideo.src && bgVideo.paused) {
+                bgVideo.muted = true;
+                bgVideo.play().catch(() => {});
+            }
+
+            if (isRunning) {
+                clearInterval(timerInterval);
+                isRunning = false;
+                iconPlay.textContent = '▶';
+                textToggle.textContent = 'Tiếp tục';
+            } else {
+                if (remainingTime <= 0) {
+                    remainingTime = TOTAL_TIME;
+                }
+                isRunning = true;
+                iconPlay.textContent = '⏸';
+                textToggle.textContent = 'Tạm dừng';
+                showControls();
+
+                timerInterval = setInterval(() => {
+                    if (remainingTime > 0) {
+                        remainingTime--;
+                        updateDisplay();
+                    } else {
+                        clearInterval(timerInterval);
+                        isRunning = false;
+                        iconPlay.textContent = '▶';
+                        textToggle.textContent = 'Bắt đầu';
+                        playAlarmSound();
+                        showToast('🎉 Đã hết thời gian 10 phút!');
+                        showControls();
+                    }
+                }, 1000);
+            }
+        }
+
+        // Hàm đặt lại 10:00
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            remainingTime = TOTAL_TIME;
+            iconPlay.textContent = '▶';
+            textToggle.textContent = 'Bắt đầu';
+            updateDisplay();
+            showToast('↺ Đã đặt lại đồng hồ về 10:00');
+        }
+
+        // --- XỬ LÝ TẢI VIDEO MP4 TỪ MÁY NGƯỜI DÙNG & LẶP VÔ TẬN ---
+        videoUpload.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const fileURL = URL.createObjectURL(file);
+                bgVideo.src = fileURL;
+                bgVideo.loop = true; // Bắt buộc lặp lại
+                bgVideo.muted = true;
+                bgVideo.setAttribute('playsinline', '');
+                bgVideo.load();
+                bgVideo.play().then(() => {
+                    fallbackCanvas.style.display = 'none';
+                    showToast(`🎬 Đang chạy lặp vô tận: ${file.name}`);
+                }).catch(err => {
+                    showToast('⚠️ Chạm vào màn hình để phát video.');
+                });
+            }
+        });
+
+        // Đảm bảo tuyệt đối video luôn lặp lại mượt mà ngay cả khi video ngắn hơn 10 phút
+        bgVideo.addEventListener('ended', () => {
+            bgVideo.currentTime = 0;
+            bgVideo.play().catch(() => {});
+        });
+
+        // Dự phòng kép: kiểm tra liên tục sát thời điểm kết thúc để tua về 0 không bị khựng đen màn hình
+        bgVideo.addEventListener('timeupdate', () => {
+            if (bgVideo.duration && bgVideo.duration > 0.4 && (bgVideo.duration - bgVideo.currentTime) <= 0.15) {
+                bgVideo.currentTime = 0;
+                if (bgVideo.paused) bgVideo.play().catch(() => {});
+            }
+        });
+
+        // Kiểm tra nếu file mặc định background.mp4 không tồn tại thì chạy hiệu ứng hạt neon thay thế
+        bgVideo.addEventListener('error', () => {
+            fallbackCanvas.style.display = 'block';
+        }, true);
+
+        bgVideo.addEventListener('loadeddata', () => {
+            fallbackCanvas.style.display = 'none';
+        });
+
+        // --- TOÀN MÀN HÌNH (HỖ TRỢ ĐA TRÌNH DUYỆT, ĐIỆN THOẠI & CHẾ ĐỘ DỰ PHÒNG) ---
+        let isSimulatedFullscreen = false;
+
+        function updateFullscreenButton(isFull) {
+            if (textFullscreen) {
+                textFullscreen.textContent = isFull ? 'Thu nhỏ' : 'Phóng to';
+            }
+        }
+
+        btnFullscreen.addEventListener('click', async () => {
+            const docEl = document.documentElement;
+            const isNativeFull = document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+
+            if (!isNativeFull && !isSimulatedFullscreen) {
+                try {
+                    if (docEl.requestFullscreen) {
+                        await docEl.requestFullscreen();
+                    } else if (docEl.webkitRequestFullscreen) {
+                        await docEl.webkitRequestFullscreen();
+                    } else if (docEl.msRequestFullscreen) {
+                        await docEl.msRequestFullscreen();
+                    } else {
+                        throw new Error('Fullscreen API blocked');
+                    }
+                    updateFullscreenButton(true);
+                } catch (err) {
+                    // Nếu đang mở trong khung xem trước trên điện thoại (bị chặn Fullscreen API)
+                    // Tự động phóng đại đồng hồ & ẩn thanh điều khiển để trình chiếu tối đa
+                    isSimulatedFullscreen = true;
+                    updateFullscreenButton(true);
+                    controlPanel.style.opacity = '0';
+                    controlPanel.style.pointerEvents = 'none';
+                    showToast('🖥️ Đã bật chế độ chiếu tối đa (Chạm màn hình để hiện nút)');
+                }
+            } else {
+                try {
+                    if (document.exitFullscreen && document.fullscreenElement) {
+                        await document.exitFullscreen();
+                    } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
+                        await document.webkitExitFullscreen();
+                    } else if (document.msExitFullscreen && document.msExitFullscreenElement) {
+                        await document.msExitFullscreen();
+                    }
+                } catch (err) {}
+                isSimulatedFullscreen = false;
+                updateFullscreenButton(false);
+            }
+        });
+
+        // Đồng bộ trạng thái nút khi người dùng nhấn phím ESC thoát toàn màn hình
+        ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(evt => {
+            document.addEventListener(evt, () => {
+                const isFull = !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+                if (!isFull) isSimulatedFullscreen = false;
+                updateFullscreenButton(isFull);
+            });
+        });
+
+        // --- TỰ ĐỘNG ẨN THANH ĐIỀU KHIỂN KHI KHÔNG DI CHUỘT ---
+        let hideControlsTimeout;
+        function showControls() {
+            controlPanel.style.opacity = '1';
+            controlPanel.style.pointerEvents = 'auto';
+            document.body.style.cursor = 'default';
+
+            clearTimeout(hideControlsTimeout);
+            hideControlsTimeout = setTimeout(() => {
+                if (isRunning) {
+                    controlPanel.style.opacity = '0';
+                    controlPanel.style.pointerEvents = 'none';
+                    document.body.style.cursor = 'none';
+                }
+            }, 3500);
+        }
+
+        document.addEventListener('mousemove', showControls);
+        document.addEventListener('touchstart', showControls);
+
+        btnHideUi.addEventListener('click', (e) => {
+            e.stopPropagation();
+            controlPanel.style.opacity = '0';
+            controlPanel.style.pointerEvents = 'none';
+        });
+
+        // Phím tắt Space để Chạy/Dừng
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && document.activeElement.id !== 'subtitle-text') {
+                e.preventDefault();
+                toggleTimer();
+            }
+        });
+
+        btnToggle.addEventListener('click', toggleTimer);
+        btnReset.addEventListener('click', resetTimer);
+
+        // --- HIỆU ỨNG NỀN DỰ PHÒNG (KHI CHƯA CHỌN FILE MP4) ---
+        const ctx = fallbackCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            fallbackCanvas.width = window.innerWidth;
+            fallbackCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * fallbackCanvas.width;
+                this.y = Math.random() * fallbackCanvas.height;
+                this.size = Math.random() * 3 + 1;
+                this.speedX = (Math.random() - 0.5) * 0.6;
+                this.speedY = -Math.random() * 0.8 - 0.2;
+                this.color = Math.random() > 0.4 ? 'rgba(255, 42, 133, 0.6)' : 'rgba(255, 255, 255, 0.7)';
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.y < 0 || this.x < 0 || this.x > fallbackCanvas.width) {
+                    this.reset();
+                    this.y = fallbackCanvas.height;
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#ff2a85';
+                ctx.fill();
+            }
+        }
+
+        for (let i = 0; i < 75; i++) particles.push(new Particle());
+
+        function animateFallback() {
+            if (fallbackCanvas.style.display !== 'none') {
+                // Nền gradient tối hồng tím
+                const grad = ctx.createRadialGradient(
+                    fallbackCanvas.width / 2, fallbackCanvas.height / 2, 50,
+                    fallbackCanvas.width / 2, fallbackCanvas.height / 2, fallbackCanvas.width * 0.8
+                );
+                grad.addColorStop(0, '#240819');
+                grad.addColorStop(1, '#08020a');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
+
+                particles.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+            }
+            requestAnimationFrame(animateFallback);
+        }
+
+        // Khởi chạy ban đầu
+        updateDisplay();
+        animateFallback();
+    </script>
+</body>
+</html>
