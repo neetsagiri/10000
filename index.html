@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -107,10 +108,10 @@
     <!-- 1. VIDEO BACKGROUND -->
     <!-- Thuộc tính loop + xử lý sự kiện ended bên dưới đảm bảo video luôn lặp vô tận -->
     <video id="bg-video" class="absolute inset-0 w-full h-full object-cover z-0" autoplay loop muted playsinline preload="auto">
-        <source id="video-source" src="background.mp4" type="video/mp4">
+        <source id="video-source" src="Chisa.mp4" type="video/mp4">
     </video>
 
-    <!-- Nền dự phòng (Canvas hạt chuyển động) tự hiện nếu chưa có file background.mp4 -->
+    <!-- Nền dự phòng (Canvas hạt chuyển động) tự hiện nếu chưa tìm thấy file Chisa.mp4 -->
     <canvas id="fallback-canvas" class="absolute inset-0 w-full h-full z-0"></canvas>
 
     <!-- Lớp phủ tối nhẹ để làm nổi bật đồng hồ Neon trên mọi nền video -->
@@ -321,19 +322,37 @@
                 const fileURL = URL.createObjectURL(file);
                 bgVideo.src = fileURL;
                 bgVideo.loop = true; // Bắt buộc lặp lại
-                bgVideo.muted = true;
-                bgVideo.setAttribute('playsinline', '');
+                bgVideo.muted = true; // Bắt buộc tắt tiếng để trình duyệt cho phép tự chạy
                 bgVideo.load();
                 bgVideo.play().then(() => {
                     fallbackCanvas.style.display = 'none';
-                    showToast(`🎬 Đang chạy lặp vô tận: ${file.name}`);
-                }).catch(err => {
-                    showToast('⚠️ Chạm vào màn hình để phát video.');
+                    showToast(`🎬 Đang phát lặp vô tận: ${file.name}`);
+                }).catch(() => {
+                    fallbackCanvas.style.display = 'none';
+                    showToast(`🎬 Đã chọn: ${file.name} (Nhấn Bắt đầu để chạy)`);
                 });
             }
         });
 
-        // Đảm bảo tuyệt đối video luôn lặp lại mượt mà ngay cả khi video ngắn hơn 10 phút
+        // Kiểm tra nếu file mặc định Chisa.mp4 không tồn tại hoặc đang tải trên GitHub
+        const videoSource = document.getElementById('video-source');
+        if (videoSource) {
+            videoSource.addEventListener('error', () => {
+                fallbackCanvas.style.display = 'block';
+                showToast('⚠️ Chưa tìm thấy file Chisa.mp4 cùng thư mục (đang dùng nền hạt)');
+            });
+        }
+
+        bgVideo.addEventListener('error', () => {
+            fallbackCanvas.style.display = 'block';
+        }, true);
+
+        bgVideo.addEventListener('loadeddata', () => {
+            fallbackCanvas.style.display = 'none';
+            bgVideo.play().catch(() => {});
+        });
+
+        // Đảm bảo vòng lặp vô tận (dự phòng kép khi trình duyệt bỏ qua thuộc tính loop)
         bgVideo.addEventListener('ended', () => {
             bgVideo.currentTime = 0;
             bgVideo.play().catch(() => {});
@@ -345,15 +364,6 @@
                 bgVideo.currentTime = 0;
                 if (bgVideo.paused) bgVideo.play().catch(() => {});
             }
-        });
-
-        // Kiểm tra nếu file mặc định background.mp4 không tồn tại thì chạy hiệu ứng hạt neon thay thế
-        bgVideo.addEventListener('error', () => {
-            fallbackCanvas.style.display = 'block';
-        }, true);
-
-        bgVideo.addEventListener('loadeddata', () => {
-            fallbackCanvas.style.display = 'none';
         });
 
         // --- TOÀN MÀN HÌNH (HỖ TRỢ ĐA TRÌNH DUYỆT, ĐIỆN THOẠI & CHẾ ĐỘ DỰ PHÒNG) ---
