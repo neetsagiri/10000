@@ -106,12 +106,12 @@
 <body class="relative w-screen h-screen flex items-center justify-center select-none">
 
     <!-- 1. VIDEO BACKGROUND -->
-    <!-- Thuộc tính loop + xử lý sự kiện ended bên dưới đảm bảo video luôn lặp vô tận -->
-    <video id="bg-video" class="absolute inset-0 w-full h-full object-cover z-0" autoplay loop muted playsinline preload="auto">
+    <!-- Đặt muted và playsinline chuẩn để trình duyệt Chrome/Google cho phép tự động chạy không bị treo -->
+    <video id="bg-video" class="absolute inset-0 w-full h-full object-cover z-0" autoplay loop muted playsinline preload="metadata">
         <source id="video-source" src="Chisa.mp4" type="video/mp4">
     </video>
 
-    <!-- Nền dự phòng (Canvas hạt chuyển động) tự hiện nếu chưa tìm thấy file Chisa.mp4 -->
+    <!-- Nền dự phòng (Canvas hạt chuyển động) tự dừng hẳn khi có video để không ngốn GPU -->
     <canvas id="fallback-canvas" class="absolute inset-0 w-full h-full z-0"></canvas>
 
     <!-- Lớp phủ tối nhẹ để làm nổi bật đồng hồ Neon trên mọi nền video -->
@@ -185,6 +185,12 @@
             <input type="file" id="video-upload" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden">
         </label>
 
+        <!-- Nút Tải file HTML về máy -->
+        <button id="btn-download-html" class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm font-medium transition cursor-pointer flex items-center gap-1" title="Tải file countdown.html về máy">
+            <span>💾</span>
+            <span class="hidden sm:inline">Tải HTML</span>
+        </button>
+
         <!-- Nút Bật/Tắt Toàn màn hình -->
         <button id="btn-fullscreen" class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm font-medium transition cursor-pointer flex items-center gap-1" title="Toàn màn hình">
             <span id="icon-fullscreen">⛶</span>
@@ -219,9 +225,20 @@
         const btnFullscreen = document.getElementById('btn-fullscreen');
         const textFullscreen = document.getElementById('text-fullscreen');
         const btnHideUi = document.getElementById('btn-hide-ui');
+        const btnDownloadHtml = document.getElementById('btn-download-html');
 
         // Chu vi vòng tròn SVG (2 * PI * 165 ≈ 1036.72)
         const RING_CIRCUMFERENCE = 2 * Math.PI * 165;
+        let fallbackAnimId = null;
+
+        // Hàm tắt hẳn vòng lặp Canvas nền dự phòng để giải phóng CPU/GPU cho video MP4
+        function stopFallbackCanvas() {
+            fallbackCanvas.style.display = 'none';
+            if (fallbackAnimId) {
+                cancelAnimationFrame(fallbackAnimId);
+                fallbackAnimId = null;
+            }
+        }
 
         // Hiển thị thông báo ngắn (thay cho alert)
         let toastTimeout;
@@ -319,30 +336,32 @@
         }
 
         // --- XỬ LÝ TẢI VIDEO MP4 TỪ MÁY NGƯỜI DÙNG & LẶP VÔ TẬN ---
+        const videoSource = document.getElementById('video-source');
+
         videoUpload.addEventListener('change', (event) => {
             const file = event.target.files[0];
             if (file) {
                 const fileURL = URL.createObjectURL(file);
                 bgVideo.pause();
-                bgVideo.removeAttribute('src');
+                bgVideo.muted = true;
+                bgVideo.playsInline = true;
+                bgVideo.loop = true;
+
                 if (videoSource) {
                     videoSource.src = fileURL;
                     videoSource.type = file.type || 'video/mp4';
                 } else {
                     bgVideo.src = fileURL;
                 }
-                bgVideo.loop = true;
-                bgVideo.muted = true;
-                bgVideo.playsInline = true;
                 bgVideo.load();
                 
                 const playPromise = bgVideo.play();
                 if (playPromise !== undefined) {
                     playPromise.then(() => {
-                        fallbackCanvas.style.display = 'none';
+                        stopFallbackCanvas();
                         showToast(`🎬 Đang phát: ${file.name}`);
                     }).catch(() => {
-                        fallbackCanvas.style.display = 'none';
+                        stopFallbackCanvas();
                         showToast(`🎬 Chạm màn hình hoặc nhấn Bắt đầu để phát video`);
                     });
                 }
@@ -350,25 +369,30 @@
         });
 
         // Kiểm tra nếu file mặc định Chisa.mp4 không tồn tại hoặc đang tải trên GitHub
-        const videoSource = document.getElementById('video-source');
         if (videoSource) {
             videoSource.addEventListener('error', () => {
                 fallbackCanvas.style.display = 'block';
+                if (!fallbackAnimId) animateFallback();
                 showToast('⚠️ Chưa tìm thấy file Chisa.mp4 cùng thư mục (đang dùng nền hạt)');
             });
         }
 
         bgVideo.addEventListener('error', () => {
             fallbackCanvas.style.display = 'block';
+            if (!fallbackAnimId) animateFallback();
         }, true);
 
         bgVideo.addEventListener('loadeddata', () => {
-            fallbackCanvas.style.display = 'none';
+            stopFallbackCanvas();
             bgVideo.muted = true;
             bgVideo.play().catch(() => {});
         });
 
-        // Tự động kích hoạt lại video ngay khi người dùng chạm màn hình (vượt chặn Autoplay của di động)
+        bgVideo.addEventListener('playing', () => {
+            stopFallbackCanvas();
+        });
+
+        // Tự động kích hoạt lại video ngay khi người dùng chạm màn hình (vượt chặn Autoplay của Chrome/Google)
         function ensureVideoPlaying() {
             if ((bgVideo.currentSrc || bgVideo.src) && bgVideo.paused && fallbackCanvas.style.display === 'none') {
                 bgVideo.muted = true;
@@ -378,7 +402,7 @@
         document.addEventListener('click', ensureVideoPlaying);
         document.addEventListener('touchstart', ensureVideoPlaying, { passive: true });
 
-        // Đảm bảo vòng lặp vô tận mượt mà (không dùng timeupdate gây kẹt khung hình)
+        // Đảm bảo vòng lặp vô tận mượt mà
         bgVideo.addEventListener('ended', () => {
             bgVideo.currentTime = 0;
             bgVideo.play().catch(() => {});
@@ -479,6 +503,43 @@
         btnToggle.addEventListener('click', toggleTimer);
         btnReset.addEventListener('click', resetTimer);
 
+        // --- XUẤT / TẢI FILE HTML VỀ MÁY ---
+        if (btnDownloadHtml) {
+            btnDownloadHtml.addEventListener('click', () => {
+                // Đảm bảo mã nguồn tải về luôn giữ đường dẫn mặc định Chisa.mp4 sạch sẽ
+                const cloneDoc = document.documentElement.cloneNode(true);
+                const cloneSource = cloneDoc.querySelector('#video-source');
+                const cloneVideo = cloneDoc.querySelector('#bg-video');
+                const cloneCanvas = cloneDoc.querySelector('#fallback-canvas');
+                const cloneToast = cloneDoc.querySelector('#status-toast');
+                const cloneTimer = cloneDoc.querySelector('#timer-display');
+                const cloneRing = cloneDoc.querySelector('#progress-ring');
+                const cloneIconPlay = cloneDoc.querySelector('#icon-play');
+                const cloneTextToggle = cloneDoc.querySelector('#text-toggle');
+
+                if (cloneSource) cloneSource.setAttribute('src', 'Chisa.mp4');
+                if (cloneVideo) cloneVideo.removeAttribute('src');
+                if (cloneCanvas) cloneCanvas.style.display = 'block';
+                if (cloneToast) cloneToast.style.opacity = '0';
+                if (cloneTimer) cloneTimer.textContent = '10:00';
+                if (cloneRing) cloneRing.setAttribute('stroke-dashoffset', '0');
+                if (cloneIconPlay) cloneIconPlay.textContent = '▶';
+                if (cloneTextToggle) cloneTextToggle.textContent = 'Bắt đầu';
+
+                const htmlContent = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+                const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'countdown.html';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('💾 Đã xuất file countdown.html về máy!');
+            });
+        }
+
         // --- HIỆU ỨNG NỀN DỰ PHÒNG (KHI CHƯA CHỌN FILE MP4) ---
         const ctx = fallbackCanvas.getContext('2d');
         let particles = [];
@@ -523,24 +584,30 @@
         for (let i = 0; i < 75; i++) particles.push(new Particle());
 
         function animateFallback() {
-            if (fallbackCanvas.style.display !== 'none') {
-                // Nền gradient tối hồng tím
-                const grad = ctx.createRadialGradient(
-                    fallbackCanvas.width / 2, fallbackCanvas.height / 2, 50,
-                    fallbackCanvas.width / 2, fallbackCanvas.height / 2, fallbackCanvas.width * 0.8
-                );
-                grad.addColorStop(0, '#240819');
-                grad.addColorStop(1, '#08020a');
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
-
-                particles.forEach(p => {
-                    p.update();
-                    p.draw();
-                });
+            if (fallbackCanvas.style.display === 'none') {
+                fallbackAnimId = null;
+                return;
             }
-            requestAnimationFrame(animateFallback);
+            // Nền gradient tối hồng tím
+            const grad = ctx.createRadialGradient(
+                fallbackCanvas.width / 2, fallbackCanvas.height / 2, 50,
+                fallbackCanvas.width / 2, fallbackCanvas.height / 2, fallbackCanvas.width * 0.8
+            );
+            grad.addColorStop(0, '#240819');
+            grad.addColorStop(1, '#08020a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, fallbackCanvas.width, fallbackCanvas.height);
+
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            fallbackAnimId = requestAnimationFrame(animateFallback);
         }
+
+        // Ép muted ngay từ đầu để Chrome cho phép tự chạy Chisa.mp4 mà không bị khóa luồng
+        bgVideo.muted = true;
+        bgVideo.play().catch(() => {});
 
         // Khởi chạy ban đầu
         updateDisplay();
