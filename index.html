@@ -118,20 +118,20 @@ html
     <div class="absolute inset-0 bg-black/35 z-10 pointer-events-none"></div>
 
     <!-- 2. GIAO DIỆN ĐỒNG HỒ TRÒN CHÍNH -->
-    <main class="relative z-20 flex flex-col items-center justify-center w-full max-w-4xl px-4 pb-24 sm:pb-8">
+    <main class="relative z-20 flex flex-col items-center justify-center w-full h-full px-4">
         
         <!-- Tiêu đề phụ (Có thể click để sửa trực tiếp) -->
         <div id="subtitle-text" contenteditable="true" spellcheck="false" 
-             class="mb-4 sm:mb-6 px-4 py-1.5 text-pink-200 tracking-[0.2em] sm:tracking-[0.25em] uppercase text-xs sm:text-base md:text-lg font-semibold text-center rounded-full bg-pink-950/40 border border-pink-400/40 focus:outline-none focus:border-pink-300 transition cursor-text backdrop-blur-sm"
+             class="mb-2 sm:mb-4 px-4 py-1 text-pink-200 tracking-[0.2em] sm:tracking-[0.25em] uppercase text-[11px] sm:text-sm md:text-base font-semibold text-center rounded-full bg-pink-950/40 border border-pink-400/40 focus:outline-none focus:border-pink-300 transition cursor-text backdrop-blur-sm"
              title="Nhấn để chỉnh sửa tiêu đề">
             SỰ KIỆN SẮP BẮT ĐẦU
         </div>
 
-        <!-- Khung đồng hồ tròn Neon (Tự động co giãn vừa vặn màn hình dọc điện thoại) -->
-        <div class="neon-box relative w-60 h-60 sm:w-80 sm:h-80 md:w-[26rem] md:h-[26rem] rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center">
+        <!-- Khung đồng hồ tròn Neon (Co giãn theo chiều cao vh/vmin để không tràn khi xoay ngang) -->
+        <div class="neon-box relative w-[52vmin] h-[52vmin] min-w-[210px] min-h-[210px] max-w-[360px] max-h-[360px] rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center">
             
             <!-- Vòng tròn tiến trình SVG -->
-            <svg class="absolute inset-0 w-full h-full p-2.5 sm:p-3 overflow-visible" viewBox="0 0 360 360">
+            <svg class="absolute inset-0 w-full h-full p-2.5 overflow-visible" viewBox="0 0 360 360">
                 <defs>
                     <linearGradient id="neonGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stop-color="#ffffff" />
@@ -147,52 +147,52 @@ html
                         stroke-dasharray="1036.72" stroke-dashoffset="0" />
             </svg>
 
-            <!-- Số đếm ngược ở tâm vòng tròn -->
+            <!-- Số đếm ngược ở tâm vòng tròn (Tỷ lệ chữ vừa gọn bên trong vòng tròn) -->
             <div class="relative z-10 flex flex-col items-center justify-center text-center">
-                <div id="timer-display" class="font-neon neon-text text-4xl sm:text-6xl md:text-8xl font-black tracking-wider leading-none">
+                <div id="timer-display" class="font-neon neon-text text-[11vmin] sm:text-5xl md:text-6xl font-black tracking-wider leading-none">
                     10:00
                 </div>
-                <span class="mt-2 sm:mt-3 text-[10px] sm:text-xs uppercase tracking-[0.3em] text-pink-200/80 font-medium">
+                <span class="mt-1.5 sm:mt-2 text-[9px] sm:text-xs uppercase tracking-[0.25em] text-pink-200/80 font-medium">
                     PHÚT : GIÂY
                 </span>
             </div>
         </div>
 
         <!-- Hộp thông báo trạng thái (Thay thế cho alert) -->
-        <div id="status-toast" class="mt-3 sm:mt-5 h-6 text-pink-200 text-xs sm:text-sm font-medium opacity-0 transition-opacity duration-300 text-center">
+        <div id="status-toast" class="mt-2 sm:mt-3 h-5 text-pink-200 text-xs font-medium opacity-0 transition-opacity duration-300 text-center">
             Đã tải video nền mới!
         </div>
 
     </main>
 
-    <!-- 3. BẢNG ĐIỀU KHIỂN NỔI (Tối ưu hiển thị gọn 1 hàng trên điện thoại, không bị che) -->
-    <div id="control-panel" class="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-xl flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 px-2.5 py-2 sm:px-4 sm:py-3 rounded-2xl bg-black/80 border border-pink-500/40 backdrop-blur-lg shadow-[0_0_25px_rgba(255,42,133,0.3)] transition-all duration-500">
+    <!-- 3. BẢNG ĐIỀU KHIỂN NỔI (Luôn nằm gọn 1 hàng ngang duy nhất, không rớt dòng) -->
+    <div id="control-panel" class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[96vw] flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2.5 px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-2xl bg-black/80 border border-pink-500/40 backdrop-blur-lg shadow-[0_0_25px_rgba(255,42,133,0.3)] transition-all duration-500 whitespace-nowrap">
         
         <!-- Nút Bắt đầu / Tạm dừng -->
-        <button id="btn-toggle" class="neon-btn px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-pink-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+        <button id="btn-toggle" class="neon-btn px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-pink-600 to-pink-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-1 cursor-pointer">
             <span id="icon-play">▶</span>
             <span id="text-toggle">Bắt đầu</span>
         </button>
 
         <!-- Nút Đặt lại 10:00 -->
-        <button id="btn-reset" class="px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 font-medium text-xs sm:text-sm transition cursor-pointer">
+        <button id="btn-reset" class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 font-medium text-xs sm:text-sm transition cursor-pointer">
             ↺ 10:00
         </button>
 
         <!-- Nút Chọn File Video MP4 từ máy tính/điện thoại -->
-        <label class="px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-pink-950/70 hover:bg-pink-900/80 text-pink-200 border border-pink-400/40 font-medium text-xs sm:text-sm transition cursor-pointer flex items-center gap-1.5">
-            <span>🎬 Chọn MP4</span>
+        <label class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-pink-950/70 hover:bg-pink-900/80 text-pink-200 border border-pink-400/40 font-medium text-xs sm:text-sm transition cursor-pointer flex items-center gap-1">
+            <span>🎬 MP4</span>
             <input type="file" id="video-upload" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden">
         </label>
 
         <!-- Nút Bật/Tắt Toàn màn hình -->
-        <button id="btn-fullscreen" class="px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm font-medium transition cursor-pointer flex items-center gap-1" title="Toàn màn hình">
+        <button id="btn-fullscreen" class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm font-medium transition cursor-pointer flex items-center gap-1" title="Toàn màn hình">
             <span id="icon-fullscreen">⛶</span>
             <span id="text-fullscreen">Phóng to</span>
         </button>
 
         <!-- Nút Ẩn thanh điều khiển ngay lập tức -->
-        <button id="btn-hide-ui" class="px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm transition cursor-pointer" title="Ẩn thanh điều khiển">
+        <button id="btn-hide-ui" class="px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 text-pink-100 border border-pink-400/30 text-xs sm:text-sm transition cursor-pointer" title="Ẩn thanh điều khiển">
             👁️‍🗨️
         </button>
     </div>
